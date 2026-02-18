@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  TECNICO
+}
+
+enum MaintenanceStatus {
+  RECIBIDO
+  EN_DIAGNOSTICO
+  EN_ESPERA_REPUESTO
+  FINALIZADO
+  ENTREGADO
+  ANULADO
+}
+
+enum PhotoPhase {
+  INGRESO  // Initial photos (front, back, sides)
+  PROCESO  // Evidence during repair (optional)
+  SALIDA   // Final photos (proof of condition at delivery)
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  email     String   @unique @db.VarChar(100)
+  password  String   @db.VarChar(255)
+  role      UserRole @default(TECNICO)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  maintenances Maintenance[]
+
+  @@map("usuarios")
+}
+
+model Maintenance {
+  id            Int               @id @default(autoincrement())
+  internalCode  String            @unique @db.VarChar(20)
+  status        MaintenanceStatus @default(RECIBIDO)
+  entryDate     DateTime          @default(now())
+  exitDate      DateTime?
+  updatedAt     DateTime          @updatedAt
+
+  // Client info
+  responsible   String  @db.VarChar(150)
+  ci            String  @db.VarChar(20)
+  branch        String  @db.VarChar(50)
+  phone         String? @db.VarChar(20)
+
+  // Equipment info
+  assetCode     String? @db.VarChar(50)
+  equipmentType String  @db.VarChar(50)
+  brandModel    String  @db.VarChar(100)
+  serialNumber  String  @db.VarChar(100)
+  description   String  @db.VarChar(255)
+
+  // Entry
+  entryNotes          String? @db.Text
+  clientSignatureInUrl  String? @db.VarChar(255)
+  techSignatureInUrl    String? @db.VarChar(255)
+
+  // Diagnosis & repair
+  specifications     Json?
+  techDiagnosis      String? @db.Text
+
+  // Exit
+  exitNotes             String? @db.Text
+  clientSignatureOutUrl String? @db.VarChar(255)
+  techSignatureOutUrl   String? @db.VarChar(255)
+
+  // Relations
+  userId Int
+  user   User    @relation(fields: [userId], references: [id])
+  photos Photo[]
+
+  @@index([serialNumber])
+  @@index([entryDate])
+  @@index([status])
+  @@index([branch])
+  @@map("mantenimientos")
+}
+
+model Photo {
+  id          Int        @id @default(autoincrement())
+  url         String     @db.VarChar(500)
+  phase       PhotoPhase
+  annotations Json?
+  createdAt   DateTime   @default(now())
+
+  maintenanceId Int
+  maintenance   Maintenance @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+
+  @@index([maintenanceId])
+  @@map("fotos")
+}
